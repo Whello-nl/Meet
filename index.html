@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#FBF9F1">
+<title>Eigen link op tv zetten</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Poppins:wght@400;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#FBF9F1;color:#0E0B47;font:400 16px/1.5 Poppins,sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 22px 40px}
+.logo{display:block;width:120px;height:auto;margin-bottom:28px}
+h1{font:700 40px/1.05 Oswald,sans-serif;text-transform:uppercase;color:#364BFE;margin:0 0 14px}
+.lbl{display:inline-block;background:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;margin-bottom:18px}
+p{margin:0 0 16px}
+label{display:block;font-weight:600;margin-bottom:8px}
+textarea{width:100%;min-height:110px;border:2px solid #d9d6ea;border-radius:16px;padding:14px;font:16px/1.4 Poppins,sans-serif;background:#fff;color:#0E0B47;resize:vertical}
+textarea:focus{outline:3px solid #364BFE;outline-offset:1px}
+#ck{font-weight:600;font-size:15px;margin-top:8px;min-height:24px}
+.k{display:flex;gap:10px;margin-top:10px}
+button{border:0;border-radius:999px;padding:16px 22px;font:700 16px Poppins,sans-serif;cursor:pointer}
+.pl{background:#fff;color:#0E0B47}.go{flex:1;background:#364BFE;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid #0E0B47;outline-offset:2px}
+#st{margin-top:18px;font-weight:600;min-height:24px}
+.f{color:#b3261e}.ok{color:#1b6b34}
+small{display:block;margin-top:22px;color:#55537A;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="logo.svg" alt="Whello">
+<h1>Eigen link op tv zetten</h1>
+<div class="lbl" id="rm">Even laden…</div>
+<p>Plak de link van je Google Meet, Teams of Zoom. De tv doet dan mee met de camera en microfoon van de ruimte.</p>
+<label for="ln">Link van je meeting</label>
+<textarea id="ln" placeholder="meet.google.com/abc-defg-hij" autocapitalize="off" autocorrect="off" spellcheck="false" disabled></textarea>
+<div id="ck" role="status"></div>
+<div class="k"><button class="pl" id="pl" type="button" disabled>Plakken</button><button class="go" id="go" type="button" disabled>Op de tv zetten</button></div>
+<div id="st" role="status"></div>
+<small>Deel daarna je scherm vanaf je eigen laptop zonder geluid: Meet via de companion-modus, Teams met "Geen audio", Zoom met "Alleen scherm delen". Bij Teams en Zoom moet de organisator de ruimte soms nog toelaten.</small>
+</main>
+<script>
+(function () {
+  // Er staat hier niets geheims: de code in de link komt van de tablet en verloopt na 15 minuten.
+  var API = 'https://script.google.com/macros/s/AKfycbxeDjpot3zgSKz8FgIIGyQKxp_XROczHtMgaUeFXvtW128A3R0mJPIbdGYJwQsKoRRvOQ/exec';
+  var T = (location.hash.match(/^#([a-f0-9]{32})$/i) || [])[1] || '';
+  var $ = function (i) { return document.getElementById(i); };
+  var ronde = 0, wacht = null, bezig = false, dicht = false;
+
+  // Zonder cookies: dan maakt het niet uit met hoeveel Google-accounts iemand is ingelogd
+  function vraag(actie, link) {
+    var stop = new AbortController(), k = setTimeout(function () { stop.abort(); }, 25000);
+    return fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow', signal: stop.signal,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ actie: actie, t: T, link: link || '' }) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('Geen verbinding. Controleer je internet en probeer het opnieuw.'); })
+      .then(function (d) { clearTimeout(k); if (d.fout && d.ok === undefined) { var e = new Error(d.fout); e.verlopen = !!d.verlopen; throw e; } return d; },
+        function (e) { clearTimeout(k); throw e instanceof SyntaxError ? new Error('Dat lukte even niet. Probeer het opnieuw.') : e; });
+  }
+  function zeg(id, tekst, soort) { $(id).textContent = tekst; $(id).className = soort || ''; }
+  function sluit(tekst) { dicht = true; $('ln').disabled = $('pl').disabled = $('go').disabled = true; $('rm').textContent = 'Verlopen'; zeg('ck', ''); zeg('st', tekst, 'f'); }
+  function mis(id, e) { if (e.verlopen) sluit(e.message); else zeg(id, e.message, 'f'); }
+
+  function kijk() {
+    var v = $('ln').value, n = ++ronde;
+    $('go').disabled = true; zeg('ck', ''); clearTimeout(wacht);
+    if (!v.trim() || dicht) return;
+    wacht = setTimeout(function () {
+      zeg('ck', 'Link controleren…');
+      vraag('check', v).then(function (r) {
+        if (n !== ronde || dicht) return;
+        zeg('ck', r.ok ? '✓ Geldige ' + r.soort + '-link' : r.fout, r.ok ? 'ok' : 'f');
+        $('go').disabled = !r.ok || bezig;
+      }, function (e) { if (n === ronde) mis('ck', e); });
+    }, 350);
+  }
+  function klaar(tekst, soort) { zeg('st', tekst, soort); bezig = false; kijk(); }
+  function volg(soort, eind) {
+    vraag('status').then(function (r) {
+      if (r.stand === 'ok') return klaar(r.tekst, 'ok');
+      if (r.stand === 'fout') return klaar(r.tekst, 'f');
+      if (Date.now() > eind) return klaar('Nog geen bevestiging van de tv. Kijk op het scherm in de ruimte.', 'f');
+      setTimeout(function () { volg(soort, eind); }, 2000);
+    }, function (e) { if (e.verlopen) sluit(e.message); else if (Date.now() < eind) setTimeout(function () { volg(soort, eind); }, 3000); else klaar(e.message, 'f'); });
+  }
+
+  $('ln').addEventListener('input', kijk);
+  $('pl').onclick = function () {
+    var hulp = 'Houd het vak ingedrukt en kies Plakken.';
+    if (!navigator.clipboard || !navigator.clipboard.readText) return zeg('st', hulp);
+    navigator.clipboard.readText().then(function (x) { $('ln').value = x; zeg('st', ''); kijk(); }, function () { zeg('st', hulp); });
+  };
+  $('go').onclick = function () {
+    $('go').disabled = true; bezig = true; zeg('st', 'Bezig…');
+    vraag('start', $('ln').value).then(function (r) {
+      zeg('st', 'De tv neemt deel aan ' + r.soort + '…');
+      setTimeout(function () { volg(r.soort, Date.now() + 150000); }, 3000);
+    }, function (e) { bezig = false; mis('st', e); if (!e.verlopen) kijk(); });
+  };
+
+  if (!T) return sluit('Deze link is niet compleet. Scan de QR-code op de tablet bij de deur opnieuw.');
+  vraag('info').then(function (r) {
+    $('rm').textContent = 'Ruimte: ' + r.ruimte; $('ln').disabled = $('pl').disabled = false; if ($('ln').value) kijk();
+  }, function (e) { if (e.verlopen) sluit(e.message); else { $('rm').textContent = 'Geen verbinding'; zeg('st', e.message, 'f'); } });
+})();
+</script>
+</body>
+</html>
